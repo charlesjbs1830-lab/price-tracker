@@ -1,0 +1,94 @@
+﻿<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Comparador de Preços</title>{% if running %}<meta http-equiv="refresh" content="8">{% endif %}
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;background:#f4f5f7;color:#222}
+  main{max-width:1100px;margin:auto;padding:16px}
+  h1{font-size:1.4rem} table{width:100%;border-collapse:collapse;background:#fff}
+  th,td{padding:8px 10px;border-bottom:1px solid #e3e5e8;text-align:left;font-size:.9rem;vertical-align:top}
+  th{background:#eceef1} tr.alert{background:#e6f7e9} tr.off{opacity:.5}
+  .badge{background:#1a9e3f;color:#fff;border-radius:4px;padding:2px 6px;font-size:.75rem;font-weight:bold}
+  .err{color:#b3261e;font-size:.8rem} .muted{color:#777;font-size:.8rem}
+  .down{color:#1a9e3f} .up{color:#b3261e}
+  form.inline{display:inline} button{cursor:pointer;padding:4px 10px}
+  details{background:#fff;margin:12px 0;padding:10px;border-radius:4px}
+  label{display:block;margin:6px 0;font-size:.85rem} input{padding:4px;width:320px;max-width:100%}
+  input.s{width:110px}
+</style>
+</head>
+<body><main>
+<h1>Comparador de Preços (pessoal)</h1>
+
+<form method="post" action="/run" class="inline">
+  <button {{ 'disabled' if running }}>{{ 'Coletando… (atualiza sozinho)' if running else '▶ Coletar agora (todos ativos)' }}</button>
+</form>
+{% if msg=="started" %}<b>Coleta iniciada em background.</b> {% elif msg=="busy" %}<b class="err">Já existe uma coleta em andamento.</b> {% endif %}<span class="muted">Produtos têm atraso de 5–15s entre si; acompanhe no terminal.</span>
+
+<table style="margin-top:12px">
+<tr><th>Alvo</th><th>Último preço</th><th>Menor histórico</th><th>vs. média</th><th>Alvo R$</th><th>Último log</th><th>Ações</th></tr>
+{% for r in rows %}
+{% set t = r.t %}
+<tr class="{{ 'alert' if r.alert }} {{ 'off' if not t.active }}">
+  <td>
+    <b>{{ t.label }}</b> <span class="muted">[{{ t.vertical }}]</span>
+    {% if r.alert %}<span class="badge">ABAIXO DO ALVO!</span>{% endif %}{% if r.review %}<span class="badge" style="background:#e08a00">REVISAR: queda suspeita</span>{% endif %}<br>
+    {% if r.link %}<a href="{{ r.link }}" target="_blank" rel="noopener">{{ 'Comprar / ver oferta' }}</a>{% endif %}
+    <span class="muted">{{ t.url_or_query if t.vertical=='flight' }}</span>
+  </td>
+  <td>
+    {% if r.last %}<b>R$ {{ '%.2f'|format(r.last.total_price) }}</b><br>
+      <span class="muted">{{ r.last.vendor }} · {{ r.last.captured_at }}</span>
+      {% if t.vertical=='flight' and r.details.stops is defined %}
+        <br><span class="muted"><b>{{ r.details.trip_label }}</b>: ida {{ r.details.depart_date }}{% if r.details.return_date %} · volta {{ r.details.return_date }} (preço = total ida+volta){% endif %}<br>
+        Critério: {{ r.details.criterion_label }} · Preço: {{ r.details.price_source_label }}<br>
+        {{ r.details.stops }} parada(s) · {{ r.details.duration }} · {{ r.details.route }}<br>{{ r.details.baggage_note }}</span>
+        {% if r.other_series %}<br><span class="muted">⚠ {{ r.other_series }} leitura(s) de outra série (datas/tipo/critério diferentes) excluídas da comparação</span>{% endif %}
+      {% elif t.vertical=='product' and r.details.price_source %}<br><span class="muted">fonte: {{ r.details.price_source }}</span>
+      {% if r.last.extra_cost %}<br><span class="muted">inclui frete R$ {{ '%.2f'|format(r.last.extra_cost) }}</span>{% endif %}
+      {% if r.review %}<br><span class="err">{{ r.details.review_reason }}</span>{% endif %}
+      {% endif %}
+    {% else %}<span class="muted">—</span>{% endif %}
+  </td>
+  <td>{% if r.min is not none %}R$ {{ '%.2f'|format(r.min) }}<br><span class="muted">{{ r.n }} leitura(s)</span>{% else %}—{% endif %}</td>
+  <td>{% if r.diff is not none %}<span class="{{ 'down' if r.diff<=0 else 'up' }}">{{ '%+.1f'|format(r.diff) }}%</span>{% else %}—{% endif %}</td>
+  <td>{{ ('R$ %.2f'|format(t.target_price)) if t.target_price else '—' }}</td>
+  <td>{% if r.log %}<span class="{{ 'err' if r.log.status in ('error','blocked') }}">{{ '[BLOQUEIO] ' if r.log.status=='blocked' }}{{ r.log.message }}</span><br>
+      <span class="muted">{{ r.log.ran_at }}</span>
+      {% if r.log.debug_file %}<br><span class="muted">debug: {{ r.log.debug_file }}</span>{% endif %}{% endif %}</td>
+  <td>
+    <form class="inline" method="post" action="/run"><input type="hidden" name="tid" value="{{ t.id }}"><button {{ 'disabled' if running or not t.active }}>Coletar</button></form>
+    <form class="inline" method="post" action="/targets/{{ t.id }}/toggle"><button>{{ 'Desativar' if t.active else 'Ativar' }}</button></form>
+  </td>
+</tr>
+{% else %}
+<tr><td colspan="7" class="muted">Nenhum alvo cadastrado.</td></tr>
+{% endfor %}
+</table>
+
+<details><summary><b>+ Novo voo</b></summary>
+<form method="post" action="/targets/flight">
+  <label>Nome <input name="label" required placeholder="VIX → GRU fev/27"></label>
+  <label>Rota (IATA) <input name="route" required value="VIX-GRU"></label>
+  <label>Ida <input class="s" type="date" name="depart" required> Volta (opcional) <input class="s" type="date" name="ret"></label>
+  <label>Adultos <input class="s" type="number" name="adults" value="1" min="1">
+    Bag. de mão <input class="s" type="number" name="carry_on_bags" value="0" min="0">
+    Despachadas <input class="s" type="number" name="checked_bags" value="0" min="0"></label>
+  <label>Preço alvo R$ <input class="s" name="target_price"></label>
+  <button>Cadastrar voo</button>
+</form></details>
+
+<details><summary><b>+ Novo produto</b></summary>
+<form method="post" action="/targets/product">
+  <label>Nome <input name="label" required></label>
+  <label>URL do produto <input name="url" type="url" required></label>
+  <label>Seletor CSS do preço (opcional; senão JSON-LD/meta) <input name="price_selector" placeholder=".preco, [itemprop=price]"></label>
+  <label>Seletor CSS do frete (opcional) <input name="shipping_selector"></label>
+  <label>Seletor CSS "sem estoque" (opcional) <input name="out_of_stock_selector"></label>
+  <label>Preço alvo R$ <input class="s" name="target_price"></label>
+  <button>Cadastrar produto</button>
+</form></details>
+</main></body>
+</html>
+

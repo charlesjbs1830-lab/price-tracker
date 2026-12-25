@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+jinja2
+python-multipart
+curl_cffi
+beautifulsoup4
+fast-flights
