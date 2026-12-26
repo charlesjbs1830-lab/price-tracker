@@ -19,7 +19,9 @@ metadata_json (tudo opcional, mas é preciso ao menos um método funcionar):
   "sanity_check": true,                      # padrão true; false desliga
   "sanity_drop_pct": 60
 }
-Resultado: {"ok", "status": ok|error|blocked, "http_code", "message", "debug_file", "total", "needs_review"}
+Cascata: curl_cffi (0 crédito) -> SOMENTE se blocked/preço ausente: fallbacks opcionais de providers.py
+(ZenRows -> Bright Data -> ScraperAPI -> Firecrawl -> ScrapingBee), parando no primeiro preço válido.
+Resultado: {"ok", "status": ok|error|blocked, "http_code", "message", "debug_file", "total", "needs_review", "source_engine"}
 """
 import json
 import re
@@ -30,6 +32,7 @@ from bs4 import BeautifulSoup
 from curl_cffi import requests
 
 import db
+import providers
 
 DEBUG_DIR = db.BASE / "debug"
 _NUM = re.compile(r"\d[\d.,]*")
@@ -177,36 +180,26 @@ def looks_blocked(html: str, soup, deep: bool) -> str | None:
     return None
 
 
-def collect(target) -> dict:
+def analyze(target, meta, code, html, engine, save_debug=True) -> dict:
+    """Pipeline sobre um HTML já baixado: bloqueio -> estoque -> CSS -> JSON-LD -> meta -> sanidade."""
     tid, url = target["id"], target["url_or_query"]
-    meta = json.loads(target["metadata_json"] or "{}")
 
-    try:
-        resp = requests.get(url, impersonate="chrome", timeout=30,
-                            headers=meta.get("headers") or None, allow_redirects=True)
-    except Exception as e:
-        return {"ok": False, "status": "error", "message": f"Falha de rede: {type(e).__name__}: {e}"}
-
-    code, html = resp.status_code, resp.text
-    if code in (403, 429):
-        return {"ok": False, "status": "blocked", "http_code": code, "message": f"HTTP {code} (bloqueio)",
-                "debug_file": _save_debug(tid, html)}
-    if code >= 400:
-        return {"ok": False, "status": "error", "http_code": code, "message": f"HTTP {code}",
-                "debug_file": _save_debug(tid, html)}
+    def dbg():
+        return _save_debug(tid, html) if save_debug else None
 
     soup = BeautifulSoup(html, "html.parser")
     if reason := looks_blocked(html, soup, deep=False):      # bloqueio disfarçado de 200 (título)
-        return {"ok": False, "status": "blocked", "http_code": code,
-                "message": f"Bloqueio disfarçado (HTTP {code}): {reason}", "debug_file": _save_debug(tid, html)}
+        return {"ok": False, "status": "blocked", "http_code": code, "source_engine": engine,
+                "message": f"Bloqueio disfarçado (HTTP {code}): {reason}", "debug_file": dbg()}
 
     # estoque (regras manuais)
     if (oos := meta.get("out_of_stock_selector")) and soup.select_one(oos):
-        return {"ok": True, "status": "ok", "http_code": code, "message": "Sem estoque (ignorado)", "skipped": True}
+        return {"ok": True, "status": "ok", "http_code": code, "message": "Sem estoque (ignorado)",
+                "skipped": True, "source_engine": engine}
     page_text = norm(soup.get_text(" ")).lower()
     for t in meta.get("out_of_stock_text") or []:
         if t.lower() in page_text:
-            return {"ok": True, "status": "ok", "http_code": code, "skipped": True,
+            return {"ok": True, "status": "ok", "http_code": code, "skipped": True, "source_engine": engine,
                     "message": f"Sem estoque ('{t}') (ignorado)"}
 
     # extração com fallback: css -> jsonld -> meta
@@ -227,14 +220,14 @@ def collect(target) -> dict:
 
     if price is None:
         if reason := looks_blocked(html, soup, deep=True):
-            return {"ok": False, "status": "blocked", "http_code": code,
-                    "message": f"Bloqueio disfarçado (HTTP {code}): {reason}", "debug_file": _save_debug(tid, html)}
-        return {"ok": False, "status": "error", "http_code": code,
+            return {"ok": False, "status": "blocked", "http_code": code, "source_engine": engine,
+                    "message": f"Bloqueio disfarçado (HTTP {code}): {reason}", "debug_file": dbg()}
+        return {"ok": False, "status": "error", "http_code": code, "source_engine": engine, "js_suspect": True,
                 "message": f"Preço ausente no HTML bruto (tentado: {', '.join(tried)}) - pode ser renderizado por JS",
-                "debug_file": _save_debug(tid, html)}
+                "debug_file": dbg()}
 
     if ld_avail is False:
-        return {"ok": True, "status": "ok", "http_code": code, "skipped": True,
+        return {"ok": True, "status": "ok", "http_code": code, "skipped": True, "source_engine": engine,
                 "message": "Sem estoque segundo JSON-LD (ignorado)"}
 
     extra = 0.0
@@ -245,10 +238,51 @@ def collect(target) -> dict:
     saved = db.save_price(
         tid, vendor, price, extra, "BRL", True,
         {"url": url, "price_source": source, "sources_tried": tried},
-        series_key="", sanity_drop_pct=(meta.get("sanity_drop_pct", 60) if meta.get("sanity_check", True) else None))
+        series_key="", sanity_drop_pct=(meta.get("sanity_drop_pct", 60) if meta.get("sanity_check", True) else None),
+        source_engine=engine, is_cached=0)
     review = bool(saved.get("needs_review"))
-    msg = f"R$ {price:.2f} (+ frete R$ {extra:.2f}) via {source}"
+    msg = f"R$ {price:.2f} (+ frete R$ {extra:.2f}) via {source} [{engine}]"
     if review:
         msg += f" | REVISAR: {saved['review_reason']}"
-    return {"ok": True, "status": "ok", "http_code": code, "message": msg,
+    return {"ok": True, "status": "ok", "http_code": code, "message": msg, "source_engine": engine,
             "total": price + extra, "price_source": source, "needs_review": review}
+
+
+def collect(target) -> dict:
+    tid, url = target["id"], target["url_or_query"]
+    meta = json.loads(target["metadata_json"] or "{}")
+
+    res = None
+    try:
+        resp = requests.get(url, impersonate="chrome", timeout=30,
+                            headers=meta.get("headers") or None, allow_redirects=True)
+        code, html = resp.status_code, resp.text
+        if code in (403, 429):
+            res = {"ok": False, "status": "blocked", "http_code": code, "message": f"HTTP {code} (bloqueio)",
+                   "debug_file": _save_debug(tid, html), "source_engine": "curl_cffi"}
+        elif code >= 400:
+            res = {"ok": False, "status": "error", "http_code": code, "message": f"HTTP {code}",
+                   "debug_file": _save_debug(tid, html), "source_engine": "curl_cffi"}
+        else:
+            res = analyze(target, meta, code, html, "curl_cffi")
+    except Exception as e:
+        res = {"ok": False, "status": "error", "message": f"Falha de rede: {type(e).__name__}: {e}",
+               "source_engine": "curl_cffi"}
+
+    # fallbacks pagos-grátis: SOMENTE se bloqueado ou preço ausente por provável JS (nunca em 404/erro comum)
+    needs_fallback = (not res["ok"]) and (res["status"] == "blocked" or res.get("js_suspect"))
+    if not needs_fallback:
+        return res
+    notes: list[str] = []
+    for f in providers.iter_product_fetches(url, notes):
+        if f.status in (404, 410):
+            res["message"] += f" | {f.engine}: página inexistente (HTTP {f.status})"
+            break
+        attempt = analyze(target, meta, f.status, f.html, f.engine, save_debug=False)
+        if attempt["ok"]:
+            attempt["message"] += f" | fallback após '{res['message'][:60]}'"
+            return attempt
+        notes.append(f"{f.engine}: {attempt['message'][:70]}")
+    if notes:
+        res["message"] += " | fallbacks: " + "; ".join(notes)
+    return res

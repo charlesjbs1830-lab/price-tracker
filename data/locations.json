@@ -1,0 +1,28 @@
+{
+  "_doc": "Termos normalizados (minusculas, sem acento) -> aeroportos IATA. 'country' define se e domestico (BR) ou internacional. 'airports' e a lista de codigos IATA aceitos quando o usuario digita o codigo direto.",
+  "places": {
+    "vitoria": {"tier1": ["VIX"], "tier2": [], "country": "BR", "aliases": ["vitoria es", "es", "vix", "espirito santo"]},
+    "sao paulo": {"tier1": ["GRU", "CGH"], "tier2": ["VCP"], "country": "BR", "aliases": ["sp", "sao paulo sp", "guarulhos"]},
+    "rio de janeiro": {"tier1": ["GIG", "SDU"], "tier2": [], "country": "BR", "aliases": ["rio", "rj", "rio de janeiro rj"]},
+    "belo horizonte": {"tier1": ["CNF"], "tier2": [], "country": "BR", "aliases": ["bh", "mg", "belo horizonte mg", "confins"]},
+    "brasilia": {"tier1": ["BSB"], "tier2": [], "country": "BR", "aliases": ["df", "brasilia df"]},
+    "salvador": {"tier1": ["SSA"], "tier2": [], "country": "BR", "aliases": ["salvador ba", "ba"]},
+    "recife": {"tier1": ["REC"], "tier2": [], "country": "BR", "aliases": ["recife pe", "pe"]},
+    "porto alegre": {"tier1": ["POA"], "tier2": [], "country": "BR", "aliases": ["porto alegre rs", "rs"]},
+    "curitiba": {"tier1": ["CWB"], "tier2": [], "country": "BR", "aliases": ["curitiba pr", "pr"]},
+    "fortaleza": {"tier1": ["FOR"], "tier2": [], "country": "BR", "aliases": ["fortaleza ce", "ce"]},
+    "italia": {"tier1": ["FCO", "MXP"], "tier2": ["VCE", "NAP", "BLQ"], "country": "IT", "aliases": ["italy"]},
+    "eua": {"tier1": ["MIA", "MCO", "JFK"], "tier2": ["EWR", "LAX", "ORD"], "country": "US", "aliases": ["estados unidos", "usa", "estados unidos da america"]},
+    "portugal": {"tier1": ["LIS", "OPO"], "tier2": [], "country": "PT", "aliases": []},
+    "espanha": {"tier1": ["MAD", "BCN"], "tier2": [], "country": "ES", "aliases": ["spain"]},
+    "franca": {"tier1": ["CDG", "ORY"], "tier2": [], "country": "FR", "aliases": ["france"]},
+    "reino unido": {"tier1": ["LHR", "LGW"], "tier2": [], "country": "GB", "aliases": ["uk", "inglaterra", "londres"]},
+    "alemanha": {"tier1": ["FRA", "MUC"], "tier2": [], "country": "DE", "aliases": ["germany"]},
+    "argentina": {"tier1": ["EZE", "AEP"], "tier2": [], "country": "AR", "aliases": ["buenos aires"]},
+    "chile": {"tier1": ["SCL"], "tier2": [], "country": "CL", "aliases": ["santiago"]},
+    "uruguai": {"tier1": ["MVD"], "tier2": [], "country": "UY", "aliases": ["montevideu"]},
+    "japao": {"tier1": ["HND", "NRT"], "tier2": [], "country": "JP", "aliases": ["japan", "toquio", "tokyo"]}
+  },
+  "airports": ["VIX","GRU","CGH","VCP","GIG","SDU","CNF","BSB","SSA","REC","POA","CWB","FOR","NAT","MCZ","AJU","JPA","SLZ","BEL","MAO","GYN","FLN","IGU","CGB","CGR","VDC","THE","MCP","BPS","LDB","NVT","JOI","UDI","RAO","CPQ","SJK","SJP","IMP",
+    "FCO","MXP","VCE","NAP","BLQ","LIN","PSA","FLR","TRN","CTA","PMO","BGY","MIA","MCO","JFK","EWR","LAX","ORD","SFO","BOS","IAD","DCA","ATL","DFW","IAH","LAS","SEA","FLL","TPA","PHL","DEN","YYZ","YUL","YVR","MEX","CUN","PTY","BOG","LIM","SCL","EZE","AEP","MVD","ASU","UIO","GYE","CCS","HAV","PUJ","SJO","LIS","OPO","FAO","MAD","BCN","AGP","VLC","PMI","SVQ","CDG","ORY","NCE","LYS","MRS","LHR","LGW","STN","MAN","EDI","DUB","FRA","MUC","BER","HAM","DUS","AMS","BRU","ZRH","GVA","VIE","CPH","ARN","OSL","HEL","WAW","PRG","BUD","ATH","IST","SAW","DXB","DOH","AUH","TLV","CAI","CMN","JNB","CPT","ADD","LOS","LUA","MPM","HND","NRT","KIX","ICN","PEK","PVG","HKG","SIN","BKK","KUL","DEL","BOM","SYD","MEL","AKL"]
+}

@@ -2,93 +2,437 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Comparador de Preços</title>{% if running %}<meta http-equiv="refresh" content="8">{% endif %}
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comparador de Preços · Expedições</title>{% if running or explore_running %}<meta http-equiv="refresh" content="5">{% endif %}
 <style>
-  body{font-family:system-ui,sans-serif;margin:0;background:#f4f5f7;color:#222}
-  main{max-width:1100px;margin:auto;padding:16px}
-  h1{font-size:1.4rem} table{width:100%;border-collapse:collapse;background:#fff}
-  th,td{padding:8px 10px;border-bottom:1px solid #e3e5e8;text-align:left;font-size:.9rem;vertical-align:top}
-  th{background:#eceef1} tr.alert{background:#e6f7e9} tr.off{opacity:.5}
-  .badge{background:#1a9e3f;color:#fff;border-radius:4px;padding:2px 6px;font-size:.75rem;font-weight:bold}
-  .err{color:#b3261e;font-size:.8rem} .muted{color:#777;font-size:.8rem}
-  .down{color:#1a9e3f} .up{color:#b3261e}
-  form.inline{display:inline} button{cursor:pointer;padding:4px 10px}
-  details{background:#fff;margin:12px 0;padding:10px;border-radius:4px}
-  label{display:block;margin:6px 0;font-size:.85rem} input{padding:4px;width:320px;max-width:100%}
-  input.s{width:110px}
+  :root{
+    --sand:#F5EFE4; --sand-2:#EBE1CF; --ivory:#FFFDF8; --stone:#DFD3BC;
+    --ink:#2B211B; --muted:#6E5D50; --terra:#B6532F; --terra-d:#923E20;
+    --gold:#C6923A; --lapis:#1B6B7A; --oasis:#247352; --oasis-bg:#E6F4EE;
+    --warn:#C97A16; --ruby:#A93226; --ruby-bg:#FCEAE8;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--sand); color:var(--ink);
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    font-variant-numeric:tabular-nums;
+    background-image:radial-gradient(rgba(182,83,47,.05) 1px,transparent 0);
+    background-size:22px 22px;
+  }
+  h1,h2,h3,.serif{font-family:Georgia,'Palatino Linotype','Book Antiqua',serif;letter-spacing:.2px}
+  a{color:var(--lapis);text-decoration:none} a:hover{text-decoration:underline}
+
+  /* Hero estilo buscador de viagens + Oriente Médio */
+  .hero{
+    position:relative; overflow:hidden; color:#FFF8EC;
+    background:linear-gradient(135deg,#2B1B14 0%,#5E3422 48%,#B6532F 100%);
+    padding:26px 18px 68px; border-bottom:4px solid var(--gold);
+  }
+  .hero-art{
+    position:absolute; right:0; bottom:0; width:100%; height:130px;
+    pointer-events:none; opacity:.22;
+  }
+  .hero-inner{max-width:1140px;margin:auto;position:relative;z-index:1}
+  .brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .brand h1{margin:0;font-size:1.65rem;font-weight:700;color:#FFF8EC}
+  .brand-sub{font-size:.9rem;color:#F3DEC2;margin:4px 0 0}
+  .compass{
+    width:38px;height:38px;border-radius:50%;
+    background:rgba(255,248,236,.12);border:1px solid rgba(198,146,58,.6);
+    display:grid;place-items:center;flex:none;
+  }
+
+  .wrap{max-width:1140px;margin:-46px auto 36px;padding:0 16px;position:relative;z-index:2}
+
+  /* Barra de busca flutuante */
+  .search-card{
+    background:var(--ivory); border:1px solid var(--stone); border-radius:12px;
+    box-shadow:0 12px 30px rgba(43,33,27,.14); padding:16px 18px; margin-bottom:16px;
+  }
+  .search-title{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    margin:0 0 12px;
+  }
+  .search-title h2{margin:0;font-size:1.12rem;color:var(--ink)}
+  .friso{
+    height:4px; border-radius:2px; margin-bottom:12px; opacity:.75;
+    background:repeating-linear-gradient(90deg,var(--terra) 0 14px,var(--gold) 14px 22px,var(--lapis) 22px 36px,transparent 36px 40px);
+  }
+  .search-grid{
+    display:grid; grid-template-columns:1.15fr 1.15fr 1fr auto; gap:10px; align-items:end;
+  }
+  @media(max-width:860px){.search-grid{grid-template-columns:1fr}}
+  .field label{display:block;font-size:.76rem;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:4px;font-weight:600}
+  input,select{
+    width:100%; padding:9px 11px; border:1px solid var(--stone); border-radius:8px;
+    background:#FFF; color:var(--ink); font-size:.92rem;
+  }
+  input:focus,select:focus{outline:2px solid rgba(182,83,47,.3);border-color:var(--terra)}
+  input.s,select.s{width:130px} input.xs{width:76px}
+
+  button,.btn{
+    cursor:pointer; border:1px solid var(--stone); background:var(--sand);
+    color:var(--ink); padding:8px 13px; border-radius:8px; font-size:.86rem; font-weight:600;
+    transition:all .15s ease;
+  }
+  button:hover{background:var(--sand-2)}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  .btn-primary{
+    background:var(--terra); color:#FFF9F0; border-color:var(--terra-d);
+    padding:10px 18px; font-size:.93rem;
+  }
+  .btn-primary:hover:not(:disabled){background:var(--terra-d)}
+  .btn-lapis{background:var(--lapis);color:#FFF;border-color:#134F5A}
+  .btn-lapis:hover:not(:disabled){background:#134F5A}
+
+  details{background:#FAF5EB;border:1px solid var(--stone);border-radius:8px;padding:8px 12px;margin-top:10px}
+  summary{cursor:pointer;font-size:.85rem;color:var(--muted);font-weight:600}
+
+  /* Banners */
+  .banner{padding:10px 14px;border-radius:8px;margin-bottom:12px;font-size:.9rem;border:1px solid}
+  .banner.err{background:var(--ruby-bg);border-color:#E6B0AA;color:#78281F}
+  .banner.ok{background:var(--oasis-bg);border-color:#A9DFBF;color:#145A32}
+
+  /* Abas estilo buscador */
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 12px;border-bottom:2px solid var(--stone);padding-bottom:8px}
+  .tab-btn{
+    background:transparent;border:1px solid transparent;padding:8px 14px;border-radius:8px;
+    color:var(--muted);font-weight:600;font-size:.9rem;
+  }
+  .tab-btn.active{background:var(--ivory);border-color:var(--stone);color:var(--terra-d);box-shadow:0 2px 6px rgba(43,33,27,.06)}
+  .tab-panel{display:none} .tab-panel.active{display:block}
+
+  /* Badges / Carimbos */
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.3px;color:#fff;background:var(--oasis)}
+  .badge.warn{background:var(--warn)} .badge.cache{background:#7D6B5D}
+  .badge.live{background:var(--lapis)} .badge.off{background:#9A8C7E}
+
+  /* Cards de resultado de voo */
+  .job-bar{
+    display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+    background:#FAF4E8;border:1px dashed var(--gold);border-radius:8px;padding:10px 12px;margin:10px 0;
+    font-size:.87rem;
+  }
+  .flight-list{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+  .flight-card{
+    display:grid; grid-template-columns:150px 1fr 220px; gap:14px; align-items:center;
+    background:var(--ivory); border:1px solid var(--stone); border-radius:10px;
+    padding:12px 16px; transition:border-color .15s, box-shadow .15s;
+  }
+  .flight-card:hover{border-color:var(--gold);box-shadow:0 4px 14px rgba(43,33,27,.08)}
+  @media(max-width:780px){.flight-card{grid-template-columns:1fr}}
+  .route-line{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.02rem}
+  .route-track{
+    flex:1; height:2px; background:linear-gradient(90deg,var(--gold),var(--terra));
+    position:relative; min-width:70px;
+  }
+  .route-track span{
+    position:absolute; left:50%; top:-11px; transform:translateX(-50%);
+    background:var(--ivory); padding:0 6px; font-size:.75rem; color:var(--muted); font-weight:600; white-space:nowrap;
+  }
+  .price-box{text-align:right}
+  @media(max-width:780px){.price-box{text-align:left}}
+  .price-big{font-size:1.35rem;font-weight:800;color:var(--terra-d);margin-bottom:6px}
+
+  /* Tabelas (Monitor & Cotas) */
+  .card{background:var(--ivory);border:1px solid var(--stone);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .table-wrap{overflow-x:auto;border:1px solid var(--stone);border-radius:10px;background:var(--ivory)}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px 12px;border-bottom:1px solid #EDE3D2;text-align:left;font-size:.87rem;vertical-align:top}
+  th{background:#EFE5D4;color:var(--ink);font-size:.78rem;text-transform:uppercase;letter-spacing:.4px}
+  tr:last-child td{border-bottom:none}
+  tr.alert{background:var(--oasis-bg)} tr.off{opacity:.52}
+  .err{color:var(--ruby);font-size:.83rem} .muted{color:var(--muted);font-size:.8rem}
+  .down{color:var(--oasis);font-weight:700} .up{color:var(--ruby);font-weight:700}
+  form.inline{display:inline}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .bar-bg{width:100px;height:7px;background:#E8DEC9;border-radius:99px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
+  .bar-fill{height:100%;background:var(--lapis)} .bar-fill.high{background:var(--terra)}
 </style>
 </head>
-<body><main>
-<h1>Comparador de Preços (pessoal)</h1>
+<body>
 
-<form method="post" action="/run" class="inline">
-  <button {{ 'disabled' if running }}>{{ 'Coletando… (atualiza sozinho)' if running else '▶ Coletar agora (todos ativos)' }}</button>
-</form>
-{% if msg=="started" %}<b>Coleta iniciada em background.</b> {% elif msg=="busy" %}<b class="err">Já existe uma coleta em andamento.</b> {% endif %}<span class="muted">Produtos têm atraso de 5–15s entre si; acompanhe no terminal.</span>
+<header class="hero">
+  <!-- Silhueta vetorial sutil: dunas, arcos e cúpula ao pôr do sol (100% offline) -->
+  <svg class="hero-art" viewBox="0 0 1200 130" preserveAspectRatio="none" aria-hidden="true">
+    <path fill="#FFF8EC" d="M0,130 L0,92 Q160,60 320,96 T640,86 T960,94 L1200,72 L1200,130 Z"/>
+    <path fill="#FFF8EC" opacity=".55" d="M840,130 L840,68 L858,68 L858,50 Q875,25 892,50 L892,68 L912,68 L912,42 Q935,14 958,42 L958,68 L980,68 L980,130 Z M1010,130 L1022,38 L1034,130 Z"/>
+  </svg>
+  <div class="hero-inner">
+    <div class="brand">
+      <div class="compass" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F6D58E" stroke-width="1.8">
+          <circle cx="12" cy="12" r="9"/><polygon points="15.5,8.5 13,13 8.5,15.5 11,11" fill="#F6D58E"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Comparador de Preços</h1>
+        <p class="brand-sub">Expedições aéreas &amp; vigília pessoal de ofertas · 100% local</p>
+      </div>
+    </div>
+  </div>
+</header>
 
-<table style="margin-top:12px">
-<tr><th>Alvo</th><th>Último preço</th><th>Menor histórico</th><th>vs. média</th><th>Alvo R$</th><th>Último log</th><th>Ações</th></tr>
-{% for r in rows %}
-{% set t = r.t %}
-<tr class="{{ 'alert' if r.alert }} {{ 'off' if not t.active }}">
-  <td>
-    <b>{{ t.label }}</b> <span class="muted">[{{ t.vertical }}]</span>
-    {% if r.alert %}<span class="badge">ABAIXO DO ALVO!</span>{% endif %}{% if r.review %}<span class="badge" style="background:#e08a00">REVISAR: queda suspeita</span>{% endif %}<br>
-    {% if r.link %}<a href="{{ r.link }}" target="_blank" rel="noopener">{{ 'Comprar / ver oferta' }}</a>{% endif %}
-    <span class="muted">{{ t.url_or_query if t.vertical=='flight' }}</span>
-  </td>
-  <td>
-    {% if r.last %}<b>R$ {{ '%.2f'|format(r.last.total_price) }}</b><br>
-      <span class="muted">{{ r.last.vendor }} · {{ r.last.captured_at }}</span>
-      {% if t.vertical=='flight' and r.details.stops is defined %}
-        <br><span class="muted"><b>{{ r.details.trip_label }}</b>: ida {{ r.details.depart_date }}{% if r.details.return_date %} · volta {{ r.details.return_date }} (preço = total ida+volta){% endif %}<br>
-        Critério: {{ r.details.criterion_label }} · Preço: {{ r.details.price_source_label }}<br>
-        {{ r.details.stops }} parada(s) · {{ r.details.duration }} · {{ r.details.route }}<br>{{ r.details.baggage_note }}</span>
-        {% if r.other_series %}<br><span class="muted">⚠ {{ r.other_series }} leitura(s) de outra série (datas/tipo/critério diferentes) excluídas da comparação</span>{% endif %}
-      {% elif t.vertical=='product' and r.details.price_source %}<br><span class="muted">fonte: {{ r.details.price_source }}</span>
-      {% if r.last.extra_cost %}<br><span class="muted">inclui frete R$ {{ '%.2f'|format(r.last.extra_cost) }}</span>{% endif %}
-      {% if r.review %}<br><span class="err">{{ r.details.review_reason }}</span>{% endif %}
+<main class="wrap">
+  {% if err %}<div class="banner err">⚠ {{ err }}</div>{% endif %}
+  {% if msg=="started" %}<div class="banner ok">Coleta do monitor iniciada em background.</div>
+  {% elif msg=="busy" %}<div class="banner err">Já existe uma coleta do monitor em andamento.</div>
+  {% elif msg=="explore_started" %}<div class="banner ok">Busca do Explorador iniciada em background.</div>
+  {% elif msg=="explore_cancelling" %}<div class="banner ok">Cancelamento solicitado ao Explorador…</div>
+  {% elif msg=="promoted" %}<div class="banner ok">Rota adicionada ao Monitor de Preços!</div>{% endif %}
+
+  <!-- ==================== BUSCADOR PRINCIPAL (EXPLORADOR) ==================== -->
+  <section class="search-card">
+    <div class="friso"></div>
+    <div class="search-title">
+      <h2>Explorador de Voos (Busca Ampla)</h2>
+      <span class="muted">Digite cidade, país ou código IATA · janela de ~320 dias</span>
+    </div>
+    <form method="post" action="/explore">
+      <div class="search-grid">
+        <div class="field"><label>Origem *</label><input name="origin" required placeholder="Vitória ES, São Paulo, VIX…"></div>
+        <div class="field"><label>Destino *</label><input name="dest" required placeholder="Itália, EUA, Portugal, FCO…"></div>
+        <div class="field"><label>Período (vazio = próx. 10m)</label><input name="period" placeholder="2027, julho 2027, 1º sem 2027"></div>
+        <button class="btn-primary" {{ 'disabled' if explore_running }}>{{ 'Buscando…' if explore_running else 'Explorar voos' }}</button>
+      </div>
+      <details>
+        <summary>Opções da expedição (duração, tipo, modo, bagagens, cache)</summary>
+        <div class="row" style="margin-top:8px">
+          <label>Tipo<br><select class="s" name="trip_type"><option value="round-trip">Ida e volta</option><option value="one-way">Somente ida</option></select></label>
+          <label>Duração (dias, vazio=12/5)<br><input class="s" type="number" name="duration" min="1" max="90" placeholder="auto"></label>
+          <label>Modo<br><select class="s" name="mode"><option value="rapido">Rápido (até 25)</option><option value="amplo">Amplo (até 60)</option></select></label>
+          <label>Adultos<br><input class="xs" type="number" name="adults" value="1" min="1" max="9"></label>
+          <label>Bag. mão<br><input class="xs" type="number" name="carry_on_bags" value="0" min="0"></label>
+          <label>Despachadas<br><input class="xs" type="number" name="checked_bags" value="0" min="0"></label>
+          <label style="padding-bottom:6px"><input type="checkbox" name="use_cache" value="1" style="width:auto" {{ 'checked' if tp_configured else '' }}>
+            Radar em cache Travelpayouts {{ '(ativo)' if tp_configured else '(sem chave)' }}</label>
+        </div>
+      </details>
+    </form>
+  </section>
+
+  <!-- ==================== ABAS ==================== -->
+  <nav class="tabs" aria-label="Seções">
+    <button type="button" class="tab-btn" data-tab="tab-explore">Expedições ({{ exp_results|length }})</button>
+    <button type="button" class="tab-btn" data-tab="tab-monitor">Monitor de Preços ({{ rows|length }})</button>
+    <button type="button" class="tab-btn" data-tab="tab-quotas">Uso de APIs gratuitas</button>
+  </nav>
+
+  <!-- ==================== ABA 1: RESULTADOS DO EXPLORADOR ==================== -->
+  <section id="tab-explore" class="tab-panel">
+    {% if job %}
+    <div class="card">
+      <div class="job-bar">
+        <div>
+          <b>Busca #{{ job.id }}:</b> {{ job.origin_raw }} → {{ job.dest_raw }}
+          <span class="muted">({{ job.period_raw or 'próx. 10 meses' }} · {{ job.mode }})</span>
+          · Status: <b>{{ job.status }}</b>
+          · <b>{{ job.completed_queries }} de {{ job.planned_queries }}</b> consultas <span class="muted">(teto {{ job.max_queries }})</span>
+        </div>
+        {% if job.status in ('running','queued') %}
+          <form class="inline" method="post" action="/explore/{{ job.id }}/cancel"><button>Cancelar</button></form>
+        {% endif %}
+      </div>
+      {% if job.skipped_note %}<div class="muted">⚠ {{ job.skipped_note }}</div>{% endif %}
+      {% if job.error_summary %}<div class="err">Avisos/erros: {{ job.error_summary }}</div>{% endif %}
+      {% if recent_jobs|length > 1 %}
+        <div class="muted" style="margin-top:6px">Buscas recentes:
+          {% for rj in recent_jobs %}
+            <a href="/?job_id={{ rj.id }}">#{{ rj.id }} {{ rj.origin_raw }}→{{ rj.dest_raw }} ({{ rj.status }})</a>{% if not loop.last %} · {% endif %}
+          {% endfor %}
+        </div>
       {% endif %}
-    {% else %}<span class="muted">—</span>{% endif %}
-  </td>
-  <td>{% if r.min is not none %}R$ {{ '%.2f'|format(r.min) }}<br><span class="muted">{{ r.n }} leitura(s)</span>{% else %}—{% endif %}</td>
-  <td>{% if r.diff is not none %}<span class="{{ 'down' if r.diff<=0 else 'up' }}">{{ '%+.1f'|format(r.diff) }}%</span>{% else %}—{% endif %}</td>
-  <td>{{ ('R$ %.2f'|format(t.target_price)) if t.target_price else '—' }}</td>
-  <td>{% if r.log %}<span class="{{ 'err' if r.log.status in ('error','blocked') }}">{{ '[BLOQUEIO] ' if r.log.status=='blocked' }}{{ r.log.message }}</span><br>
-      <span class="muted">{{ r.log.ran_at }}</span>
-      {% if r.log.debug_file %}<br><span class="muted">debug: {{ r.log.debug_file }}</span>{% endif %}{% endif %}</td>
-  <td>
-    <form class="inline" method="post" action="/run"><input type="hidden" name="tid" value="{{ t.id }}"><button {{ 'disabled' if running or not t.active }}>Coletar</button></form>
-    <form class="inline" method="post" action="/targets/{{ t.id }}/toggle"><button>{{ 'Desativar' if t.active else 'Ativar' }}</button></form>
-  </td>
-</tr>
-{% else %}
-<tr><td colspan="7" class="muted">Nenhum alvo cadastrado.</td></tr>
-{% endfor %}
-</table>
 
-<details><summary><b>+ Novo voo</b></summary>
-<form method="post" action="/targets/flight">
-  <label>Nome <input name="label" required placeholder="VIX → GRU fev/27"></label>
-  <label>Rota (IATA) <input name="route" required value="VIX-GRU"></label>
-  <label>Ida <input class="s" type="date" name="depart" required> Volta (opcional) <input class="s" type="date" name="ret"></label>
-  <label>Adultos <input class="s" type="number" name="adults" value="1" min="1">
-    Bag. de mão <input class="s" type="number" name="carry_on_bags" value="0" min="0">
-    Despachadas <input class="s" type="number" name="checked_bags" value="0" min="0"></label>
-  <label>Preço alvo R$ <input class="s" name="target_price"></label>
-  <button>Cadastrar voo</button>
-</form></details>
+      {% if exp_results %}
+      <div class="flight-list">
+        {% for er in exp_results %}
+        <article class="flight-card">
+          <div>
+            {% if er.is_cached %}<span class="badge cache" title="Preço observado em cache nas últimas ~48h">CACHE</span>
+            {% else %}<span class="badge live">AO VIVO</span>{% endif %}
+            <div style="font-weight:700;margin-top:6px">{{ er.airline or 'Companhia' }}</div>
+            <div class="muted">{{ er.source_engine }}</div>
+          </div>
+          <div>
+            <div class="route-line">
+              <span>{{ er.origin_iata }}</span>
+              <div class="route-track"><span>✈ {{ er.stops if er.stops is not none else '?' }} parada(s) · {{ er.duration_text or '—' }}</span></div>
+              <span>{{ er.dest_iata }}</span>
+            </div>
+            <div class="muted" style="margin-top:6px">
+              Ida: <b>{{ er.depart_date or '—' }}</b>
+              {% if er.return_date %} · Volta: <b>{{ er.return_date }}</b>{% endif %}
+              {% if er.details.query_url %} · <a href="{{ er.details.query_url }}" target="_blank" rel="noopener">Ver no Google</a>{% endif %}
+            </div>
+          </div>
+          <div class="price-box">
+            <div class="price-big">R$ {{ '%.2f'|format(er.price) }}</div>
+            {% if er.depart_date %}
+            <form class="inline" method="post" action="/explore/results/{{ er.id }}/refine">
+              <button {{ 'disabled' if explore_running }}>Refinar ±3 dias</button>
+            </form>
+            <form class="inline" method="post" action="/explore/results/{{ er.id }}/promote">
+              <input type="hidden" name="target_price" value="{{ '%.0f'|format(er.price * 0.9) }}">
+              <button class="btn-lapis">Monitorar esta rota</button>
+            </form>
+            {% endif %}
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% elif job.status == 'done' %}
+        <p class="muted">Nenhum resultado retornado para os filtros desta busca.</p>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="card muted">Nenhuma expedição rodada ainda. Preencha Origem e Destino acima para descobrir as menores tarifas.</div>
+    {% endif %}
+  </section>
 
-<details><summary><b>+ Novo produto</b></summary>
-<form method="post" action="/targets/product">
-  <label>Nome <input name="label" required></label>
-  <label>URL do produto <input name="url" type="url" required></label>
-  <label>Seletor CSS do preço (opcional; senão JSON-LD/meta) <input name="price_selector" placeholder=".preco, [itemprop=price]"></label>
-  <label>Seletor CSS do frete (opcional) <input name="shipping_selector"></label>
-  <label>Seletor CSS "sem estoque" (opcional) <input name="out_of_stock_selector"></label>
-  <label>Preço alvo R$ <input class="s" name="target_price"></label>
-  <button>Cadastrar produto</button>
-</form></details>
-</main></body>
+  <!-- ==================== ABA 2: MONITOR DE PREÇOS ==================== -->
+  <section id="tab-monitor" class="tab-panel">
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div>
+        <h2 style="margin:0;font-size:1.1rem">Monitor de Preços</h2>
+        <span class="muted">Produtos têm pausa aleatória de 5–15s entre si; acompanhe no terminal.</span>
+      </div>
+      <form method="post" action="/run" class="inline">
+        <button class="btn-primary" {{ 'disabled' if running }}>{{ 'Coletando… (atualiza sozinho)' if running else '▶ Coletar agora (todos ativos)' }}</button>
+      </form>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <tr><th>Alvo</th><th>Último preço</th><th>Menor histórico</th><th>vs. média</th><th>Alvo R$</th><th>Último log</th><th>Ações</th></tr>
+        {% for r in rows %}
+        {% set t = r.t %}
+        <tr class="{{ 'alert' if r.alert }} {{ 'off' if not t.active }}">
+          <td>
+            <b>{{ t.label }}</b> <span class="muted">[{{ t.vertical }}]</span>
+            {% if r.alert %}<span class="badge">ABAIXO DO ALVO!</span>{% endif %}
+            {% if r.review %}<span class="badge warn">REVISAR: queda suspeita</span>{% endif %}<br>
+            {% if r.link %}<a href="{{ r.link }}" target="_blank" rel="noopener">Comprar / ver oferta</a>{% endif %}
+            <span class="muted">{{ t.url_or_query if t.vertical=='flight' }}</span>
+          </td>
+          <td>
+            {% if r.last %}<b>R$ {{ '%.2f'|format(r.last.total_price) }}</b>
+              {% if r.last.is_cached %}<span class="badge cache">CACHE</span>{% endif %}<br>
+              <span class="muted">{{ r.last.vendor }} · {{ r.last.captured_at }}{% if r.last.source_engine %} · {{ r.last.source_engine }}{% endif %}</span>
+              {% if t.vertical=='flight' and r.details.stops is defined %}
+                <br><span class="muted"><b>{{ r.details.trip_label }}</b>: ida {{ r.details.depart_date }}{% if r.details.return_date %} · volta {{ r.details.return_date }} (preço = total ida+volta){% endif %}<br>
+                Critério: {{ r.details.criterion_label }} · Preço: {{ r.details.price_source_label }}<br>
+                {{ r.details.stops }} parada(s) · {{ r.details.duration }} · {{ r.details.route }}<br>{{ r.details.baggage_note }}</span>
+                {% if r.other_series %}<br><span class="muted">⚠ {{ r.other_series }} leitura(s) de outra série excluídas da comparação</span>{% endif %}
+              {% elif t.vertical=='product' and r.details.price_source %}<br><span class="muted">fonte: {{ r.details.price_source }}</span>
+                {% if r.last.extra_cost %}<br><span class="muted">inclui frete R$ {{ '%.2f'|format(r.last.extra_cost) }}</span>{% endif %}
+                {% if r.review %}<br><span class="err">{{ r.details.review_reason }}</span>{% endif %}
+              {% endif %}
+            {% else %}<span class="muted">—</span>{% endif %}
+          </td>
+          <td>{% if r.min is not none %}R$ {{ '%.2f'|format(r.min) }}<br><span class="muted">{{ r.n }} leitura(s)</span>{% else %}—{% endif %}</td>
+          <td>{% if r.diff is not none %}<span class="{{ 'down' if r.diff<=0 else 'up' }}">{{ '%+.1f'|format(r.diff) }}%</span>{% else %}—{% endif %}</td>
+          <td>{{ ('R$ %.2f'|format(t.target_price)) if t.target_price else '—' }}</td>
+          <td>{% if r.log %}<span class="{{ 'err' if r.log.status in ('error','blocked') }}">{{ '[BLOQUEIO] ' if r.log.status=='blocked' }}{{ r.log.message }}</span><br>
+              <span class="muted">{{ r.log.ran_at }}{% if r.log.source_engine %} · {{ r.log.source_engine }}{% endif %}</span>
+              {% if r.log.debug_file %}<br><span class="muted">debug: {{ r.log.debug_file }}</span>{% endif %}{% endif %}</td>
+          <td>
+            <form class="inline" method="post" action="/run"><input type="hidden" name="tid" value="{{ t.id }}"><button {{ 'disabled' if running or not t.active }}>Coletar</button></form>
+            <form class="inline" method="post" action="/targets/{{ t.id }}/toggle"><button>{{ 'Desativar' if t.active else 'Ativar' }}</button></form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted">Nenhum alvo cadastrado.</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+
+    <div class="row" style="align-items:flex-start;margin-top:12px">
+      <details style="flex:1;min-width:290px"><summary><b>+ Novo voo</b> (rota exata com códigos IATA)</summary>
+        <form method="post" action="/targets/flight" style="margin-top:8px">
+          <div class="field"><label>Nome</label><input name="label" required placeholder="VIX → GRU fev/27"></div>
+          <div class="field" style="margin-top:6px"><label>Rota (IATA 3 letras, ex.: VIX-GRU)</label><input name="route" required value="VIX-GRU"></div>
+          <div class="row" style="margin-top:6px">
+            <label>Ida<br><input class="s" type="date" name="depart" required></label>
+            <label>Volta (opcional)<br><input class="s" type="date" name="ret"></label>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <label>Adultos<br><input class="xs" type="number" name="adults" value="1" min="1"></label>
+            <label>Bag. mão<br><input class="xs" type="number" name="carry_on_bags" value="0" min="0"></label>
+            <label>Despachadas<br><input class="xs" type="number" name="checked_bags" value="0" min="0"></label>
+            <label>Preço alvo R$<br><input class="s" name="target_price"></label>
+          </div>
+          <button class="btn-primary" style="margin-top:10px">Cadastrar voo</button>
+        </form>
+      </details>
+
+      <details style="flex:1;min-width:290px"><summary><b>+ Novo produto</b></summary>
+        <form method="post" action="/targets/product" style="margin-top:8px">
+          <div class="field"><label>Nome</label><input name="label" required></div>
+          <div class="field" style="margin-top:6px"><label>URL do produto</label><input name="url" type="url" required></div>
+          <div class="field" style="margin-top:6px"><label>Seletor CSS do preço (opcional; senão JSON-LD/meta)</label><input name="price_selector" placeholder=".preco, [itemprop=price]"></div>
+          <div class="row" style="margin-top:6px">
+            <label>Seletor frete (opcional)<br><input class="s" name="shipping_selector"></label>
+            <label>Seletor sem estoque<br><input class="s" name="out_of_stock_selector"></label>
+            <label>Preço alvo R$<br><input class="s" name="target_price"></label>
+          </div>
+          <button class="btn-primary" style="margin-top:10px">Cadastrar produto</button>
+        </form>
+      </details>
+    </div>
+  </section>
+
+  <!-- ==================== ABA 3: COTAS DE APIS ==================== -->
+  <section id="tab-quotas" class="tab-panel">
+    <div class="card">
+      <h2 style="margin-top:0;font-size:1.1rem">Uso de APIs gratuitas (mês atual / únicas)</h2>
+      <p class="muted" style="margin-top:0">Todas as chaves são opcionais. Sem `.env`, o sistema usa apenas <b>fast-flights</b> e <b>curl_cffi</b>.</p>
+      <div class="table-wrap">
+        <table>
+          <tr><th>Provedor</th><th>Chave</th><th>Consumo / Teto</th><th>Tipo</th><th>Status</th></tr>
+          {% for q in quotas %}
+          {% set pct = ((q.used / q.cap) * 100) if q.cap else 0 %}
+          <tr>
+            <td>{{ q.label }}</td>
+            <td>{{ 'Sim' if q.configured else 'Não' }}</td>
+            <td>
+              {% if q.cap is not none %}
+                <span class="bar-bg"><span class="bar-fill {{ 'high' if pct >= 80 }}" style="width:{{ [pct,100]|min }}%"></span></span>
+                {{ '%.0f'|format(q.used) }} / {{ '%.0f'|format(q.cap) }}
+              {% else %}{{ '%.0f'|format(q.used) }} (sem limite){% endif %}
+            </td>
+            <td>{{ {'monthly':'mensal','one_time':'única','daily':'diária'}[q.reset] }}</td>
+            <td>
+              {% if q.status == 'ativa' %}<span class="badge">ativa</span>
+              {% elif q.status in ('esgotada','teto atingido') %}<span class="badge warn">{{ q.status }}</span>
+              {% else %}<span class="badge off">{{ q.status }}</span>{% endif %}
+              {% if q.last_error %}<span class="muted"> · {{ q.last_error[:80] }}</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const btns = [...document.querySelectorAll('.tab-btn')];
+  const panels = [...document.querySelectorAll('.tab-panel')];
+  const show = id => {
+    btns.forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+    panels.forEach(p => p.classList.toggle('active', p.id === id));
+    try { localStorage.setItem('pt_tab', id); } catch {}
+  };
+  const qs = new URLSearchParams(location.search);
+  let start = 'tab-explore';
+  if (['started','busy','promoted'].includes(qs.get('msg')) || {{ 'true' if running else 'false' }}) start = 'tab-monitor';
+  else if (qs.get('job_id') || {{ 'true' if explore_running else 'false' }}) start = 'tab-explore';
+  else { try { start = localStorage.getItem('pt_tab') || 'tab-explore'; } catch {} }
+  if (!document.getElementById(start)) start = 'tab-explore';
+  show(start);
+  btns.forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
+})();
+</script>
+</body>
 </html>
-

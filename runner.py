@@ -34,7 +34,7 @@ def run_target(target) -> dict:
             res = {"ok": False, "message": f"Erro inesperado: {type(e).__name__}: {e}"}
     res.setdefault("status", "ok" if res["ok"] else "error")
     db.log_run(target["id"], res["status"], res.get("message", ""),
-               res.get("http_code"), res.get("debug_file"))
+               res.get("http_code"), res.get("debug_file"), res.get("source_engine"))
     if res["ok"] and not res.get("skipped"):
         try:
             _check_alert(target, res)

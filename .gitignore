@@ -1,7 +1,9 @@
-﻿.venv/
-data/
+.venv/
 debug/
 __pycache__/
 *.pyc
 .env
 
+data/*
+!data/locations.json
+/price-tracker/

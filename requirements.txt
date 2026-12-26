@@ -5,3 +5,4 @@ python-multipart
 curl_cffi
 beautifulsoup4
 fast-flights
+python-dotenv
